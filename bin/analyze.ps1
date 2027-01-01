@@ -12,6 +12,8 @@ param(
 
     [switch]$Json,
 
+    [switch]$Admin,
+
     [Alias('d')]
     [switch]$DebugMode
 )
@@ -35,6 +37,7 @@ function Show-AnalyzeHelp {
     Write-Host "$esc[33mOptions:$esc[0m"
     Write-Host "  [path]     Path to analyze (default: overview of folders and drives)"
     Write-Host "  --json     Output the analysis as JSON instead of the interactive TUI"
+    Write-Host "  --admin    Ask for administrator access to measure protected folders"
     Write-Host "  --help     Show this help message"
     Write-Host ""
     Write-Host "$esc[33mKeybindings:$esc[0m"
@@ -74,6 +77,8 @@ $env:MO_ANALYZE_PATH = $Path
 # --json makes the analyzer print one JSON object and exit without the TUI.
 $binArgs = @()
 if ($Json) { $binArgs += "--json" }
+# --admin shows the Windows prompt and reopens the analyzer in its own window.
+if ($Admin) { $binArgs += "--admin" }
 try {
     & $binPath @binArgs
 }

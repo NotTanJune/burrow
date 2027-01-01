@@ -108,6 +108,9 @@ func openDirEnumHandle(path string) (windows.Handle, error) {
 		windows.OPEN_EXISTING,
 		windows.FILE_FLAG_BACKUP_SEMANTICS,
 		0)
+	if adminRead && errors.Is(err, windows.ERROR_ACCESS_DENIED) {
+		handle, err = openDirWithBackupPrivilege(name)
+	}
 	if err != nil {
 		return 0, &fs.PathError{Op: "readdir", Path: path, Err: err}
 	}

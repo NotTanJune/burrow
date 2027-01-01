@@ -299,6 +299,17 @@ func TestParseArgsJSONFlagBeforePath(t *testing.T) {
 	}
 }
 
+func TestParseArgsAdminIsOptIn(t *testing.T) {
+	var stdout, stderr bytes.Buffer
+	opts, _, keepGoing := parseArgs([]string{"--admin", `D:\`}, &stdout, &stderr)
+	if !keepGoing || !opts.admin || len(opts.args) != 1 {
+		t.Fatalf("unexpected options %#v", opts)
+	}
+	if opts, _, _ = parseArgs(nil, &stdout, &stderr); opts.admin {
+		t.Fatal("administrator mode must be opt-in")
+	}
+}
+
 func TestParseArgsHelpAndUnknownFlag(t *testing.T) {
 	var stdout, stderr bytes.Buffer
 	_, code, keepGoing := parseArgs([]string{"--help"}, &stdout, &stderr)

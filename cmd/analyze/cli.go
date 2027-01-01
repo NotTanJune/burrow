@@ -15,6 +15,7 @@ Explore disk usage. Without PATH, shows an overview of your folders and drives.
 
 Options:
   --json          Output the analysis as JSON instead of the interactive TUI
+  --admin         Ask for administrator access to measure protected folders
   -h, --help      Show this help message
 
 Examples:
@@ -29,6 +30,7 @@ Examples:
 type cliOptions struct {
 	path     string
 	jsonMode bool
+	admin    bool
 	args     []string
 }
 
@@ -43,6 +45,7 @@ func parseArgs(args []string, stdout, stderr io.Writer) (cliOptions, int, bool) 
 	flags.Usage = func() {}
 	pathFlag := flags.String("path", "", "Path to analyze")
 	jsonFlag := flags.Bool("json", false, "output analysis as JSON instead of TUI")
+	adminFlag := flags.Bool("admin", false, "ask for administrator access to measure protected folders")
 
 	err := flags.Parse(args)
 	switch {
@@ -54,7 +57,7 @@ func parseArgs(args []string, stdout, stderr io.Writer) (cliOptions, int, bool) 
 		_, _ = fmt.Fprintln(stderr, "Use 'mo analyze --help' for usage information")
 		return cliOptions{}, 1, false
 	}
-	return cliOptions{path: *pathFlag, jsonMode: *jsonFlag, args: flags.Args()}, 0, true
+	return cliOptions{path: *pathFlag, jsonMode: *jsonFlag, admin: *adminFlag, args: flags.Args()}, 0, true
 }
 
 // resolveScanTarget decides which scan an invocation asks for: no target means

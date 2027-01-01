@@ -11,6 +11,7 @@ import (
 	"path/filepath"
 	"strings"
 	"testing"
+	"unsafe"
 
 	"golang.org/x/sys/windows"
 )
@@ -513,6 +514,90 @@ func TestRecycleReviewRefusesUnlistableFolder(t *testing.T) {
 	}
 	if err := checkRecycleTree(root); !errors.Is(err, windows.ERROR_ACCESS_DENIED) {
 		t.Fatalf("unlistable folder: err = %v", err)
+	}
+}
+
+func TestPlanAdminStart(t *testing.T) {
+	cases := []struct {
+		name                         string
+		elevated, canElevate, asJSON bool
+		want                         adminStart
+		wantErr                      string
+	}{
+		{"already elevated", true, false, false, adminRunHere, ""},
+		{"already elevated JSON", true, false, true, adminRunHere, ""},
+		{"administrator account", false, true, false, adminRelaunch, ""},
+		{"JSON never prompts", false, true, true, adminRefused, "--json"},
+		{"standard account", false, false, false, adminRefused, "not an administrator"},
+	}
+	for _, c := range cases {
+		got, err := planAdminStart(c.elevated, c.canElevate, c.asJSON)
+		if got != c.want || (err == nil) != (c.wantErr == "") || (err != nil && !strings.Contains(err.Error(), c.wantErr)) {
+			t.Errorf("%s: got %v, %v", c.name, got, err)
+		}
+	}
+}
+
+// withoutBackupPrivilege turns the privilege off for this process. Git Bash
+// enables it for everything it starts, which would hide a refused folder.
+func withoutBackupPrivilege(t *testing.T) {
+	t.Helper()
+	var token windows.Token
+	if err := windows.OpenProcessToken(windows.CurrentProcess(), windows.TOKEN_ADJUST_PRIVILEGES|windows.TOKEN_QUERY, &token); err != nil {
+		t.Fatal(err)
+	}
+	state := windows.Tokenprivileges{PrivilegeCount: 1}
+	name, err := windows.UTF16PtrFromString("SeBackupPrivilege")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := windows.LookupPrivilegeValue(nil, name, &state.Privileges[0].Luid); err != nil {
+		t.Fatal(err)
+	}
+	var previous windows.Tokenprivileges
+	var size uint32
+	if err := windows.AdjustTokenPrivileges(token, false, &state, uint32(unsafe.Sizeof(previous)), &previous, &size); err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() {
+		_ = windows.AdjustTokenPrivileges(token, false, &previous, 0, nil, nil)
+		_ = token.Close()
+	})
+}
+
+func TestAdminReadListsRefusedFolderOnlyWhenAsked(t *testing.T) {
+	if !windows.GetCurrentProcessToken().IsElevated() {
+		t.Skip("the backup privilege needs an elevated token")
+	}
+	withoutBackupPrivilege(t)
+	root := filepath.Join(t.TempDir(), "refused")
+	if err := os.Mkdir(root, 0755); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(filepath.Join(root, "inside.bin"), make([]byte, 1234), 0644); err != nil {
+		t.Fatal(err)
+	}
+	// Deny everyone the right to list; the owner can still restore it.
+	if out, err := exec.Command("icacls", root, "/deny", "*S-1-1-0:(RD)").CombinedOutput(); err != nil {
+		t.Fatalf("icacls: %v %s", err, out)
+	}
+	t.Cleanup(func() { _ = exec.Command("icacls", root, "/remove:d", "*S-1-1-0").Run() })
+
+	if _, err := readScanEntries(root); !errors.Is(err, windows.ERROR_ACCESS_DENIED) {
+		t.Fatalf("without --admin: err = %v", err)
+	}
+	adminRead = true
+	t.Cleanup(func() { adminRead = false })
+	entries, err := readScanEntries(root)
+	if err != nil || len(entries) != 1 || entries[0].Name() != "inside.bin" {
+		t.Fatalf("with --admin: %v, %v", entries, err)
+	}
+
+	// The privilege must not stay on the thread, where a later call would use it.
+	var token windows.Token
+	err = windows.OpenThreadToken(windows.CurrentThread(), windows.TOKEN_QUERY, true, &token)
+	if !errors.Is(err, windows.ERROR_NO_TOKEN) {
+		t.Fatalf("thread still impersonates: %v", err)
 	}
 }
 

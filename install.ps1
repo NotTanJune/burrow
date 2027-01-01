@@ -746,6 +746,7 @@ function Get-MoleInstallNestedFiles {
         "bin\status.ps1"
         "bin\uninstall.ps1"
         "bin\update.ps1"
+        "cmd\analyze\admin_windows.go"
         "cmd\analyze\cleanable.go"
         "cmd\analyze\cleanable_test.go"
         "cmd\analyze\cli.go"

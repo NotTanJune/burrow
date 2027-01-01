@@ -25,6 +25,18 @@ func main() {
 		os.Exit(1)
 	}
 
+	if opts.admin {
+		relaunched, err := startAdminMode(target, isOverview, opts.jsonMode)
+		if err != nil {
+			fmt.Fprintln(os.Stderr, err)
+			os.Exit(1)
+		}
+		if relaunched {
+			fmt.Println("Analyze opened in an administrator window.")
+			return
+		}
+	}
+
 	// JSON mode never starts the TUI, so it can neither delete nor write the
 	// operations log; errors go to stderr with a nonzero exit.
 	if opts.jsonMode {

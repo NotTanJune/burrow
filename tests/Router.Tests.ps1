@@ -163,6 +163,7 @@ param([switch]$Json, [switch]$Watch, [string]$Interval)
     It "Maps <Flag> to <Expected> on the real <Name> command" -ForEach @(
         @{ Name = "uninstall"; Flag = "list"; Expected = "List" },
         @{ Name = "analyze"; Flag = "json"; Expected = "Json" },
+        @{ Name = "analyze"; Flag = "admin"; Expected = "Admin" },
         @{ Name = "remove"; Flag = "dry-run"; Expected = "DryRun" }
     ) {
         $declared = (Get-Command -Name (Join-Path $script:WindowsDir "bin\$Name.ps1") -CommandType ExternalScript).Parameters
